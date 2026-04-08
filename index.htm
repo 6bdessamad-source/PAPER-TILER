@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Print Tiler Pro — Architectural Plan Slicer</title>
+
+<!-- CDN Libraries -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg:        #0a0a0a;
+    --panel:     #121212;
+    --panel2:    #181818;
+    --border:    #2a2a2a;
+    --border2:   #333333;
+    --text:      #f4f4f4;
+    --muted:     #888;
+    --accent:    #00ffcc;
+    --accent2:   #00c9a0;
+    --danger:    #ff4444;
+    --warn:      #ffaa00;
+    --panel-w:   320px;
+    --radius:    2px;
+    --mono:      'Share Tech Mono', monospace;
+    --sans:      'Barlow Condensed', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── TOPBAR ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    height: 48px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border2);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 16px;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo-icon {
+    width: 28px; height: 28px;
+    display: grid; place-items: center;
+  }
+  .logo-icon svg { display: block; }
+  .tagline {
+    font-family: var(--sans);
+    font-weight: 300;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .header-right {
+    display: flex; align-items: center; gap: 16px;
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #333;
+    transition: background .3s;
+  }
+  .status-dot.ready { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .status-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── LEFT PANEL ── */
+  aside {
+    width: var(--panel-w);
+    min-width: var(--panel-w);
+    background: var(--panel);
+    border-right: 1px solid var(--border2);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  aside::-webkit-scrollbar { width: 4px; }
+  aside::-webkit-scrollbar-track { background: var(--panel); }
+  aside::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+
+  .section {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title::before {
+    content: '';
+    display: block;
+    width: 3px; height: 10px;
+    background: var(--accent);
+  }
+
+  /* FILE DROP */
+  .drop-zone {
+    border: 1px dashed var(--border2);
+    border-radius: var(--radius);
+    padding: 22px 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,255,204,0.04);
+  }
+  .drop-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .drop-icon { font-size: 28px; margin-bottom: 8px; }
+  .drop-label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; }
+  .drop-sub { font-size: 10px; color: var(--muted); margin-top: 4px; font-family: var(--mono); }
+  .file-badge {
+    display: none;
+    margin-top: 10px;
+    padding: 6px 10px;
+    background: rgba(0,255,204,0.08);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    word-break: break-all;
+    text-align: left;
+  }
+
+  /* CONTROLS */
+  label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .field { margin-bottom: 12px; }
+
+  select, input[type=number] {
+    width: 100%;
+    background: var(--panel2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 8px 10px;
+    outline: none;
+    appearance: none;
+    transition: border-color .2s;
+  }
+  select { cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2300ffcc' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+  select:focus, input[type=number]:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0,255,204,0.12); }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .seg-ctrl {
+    display: flex;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .seg-ctrl button {
+    flex: 1;
+    background: var(--panel2);
+    border: none;
+    color: var(--muted);
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    padding: 8px 0;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+    text-transform: uppercase;
+  }
+  .seg-ctrl button.active {
+    background: var(--accent);
+    color: #000;
+  }
+
+  /* MATRIX DISPLAY */
+  .matrix-display {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .matrix-row { display: flex; justify-content: space-between; margin-bottom: 4px; color: var(--muted); }
+  .matrix-row span:last-child { color: var(--text); font-weight: 600; }
+  .matrix-total { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; }
+  .matrix-total span:last-child { color: var(--accent); font-size: 16px; }
+
+  /* PROGRESS */
+  .progress-wrap { display: none; margin-top: 10px; }
+  .progress-bar-bg {
+    height: 4px; background: var(--border2); border-radius: 2px; overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%; background: var(--accent); width: 0%; transition: width .15s;
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .progress-label {
+    font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 5px; letter-spacing: 0.06em;
+  }
+
+  /* PROCESS BUTTON */
+  .btn-process {
+    width: 100%;
+    margin-top: 4px;
+    padding: 13px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity .2s, box-shadow .2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-process::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .btn-process:disabled {
+    opacity: 0.3; cursor: not-allowed;
+  }
+  .btn-process:not(:disabled):hover {
+    box-shadow: 0 0 20px rgba(0,255,204,0.4);
+  }
+  .btn-process:not(:disabled):active { opacity: 0.85; }
+
+  /* LOG */
+  .log {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px;
+    height: 90px;
+    overflow-y: auto;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .log::-webkit-scrollbar { width: 3px; }
+  .log::-webkit-scrollbar-thumb { background: #333; }
+  .log .log-ok { color: var(--accent); }
+  .log .log-warn { color: var(--warn); }
+  .log .log-err { color: var(--danger); }
+
+  /* ── PREVIEW AREA ── */
+  .preview-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #0d0d0d;
+    position: relative;
+  }
+  .preview-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .preview-toolbar-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    flex: 1;
+  }
+  .zoom-ctrl { display: flex; gap: 4px; }
+  .zoom-btn {
+    width: 26px; height: 26px;
+    background: var(--panel2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 16px;
+    display: grid; place-items: center;
+    cursor: pointer;
+    transition: border-color .15s;
+    font-family: var(--mono);
+    line-height: 1;
+  }
+  .zoom-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .zoom-level {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 40px;
+    text-align: center;
+  }
+  .fit-btn {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 0 8px;
+    height: 26px;
+    background: var(--panel2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    color: var(--muted);
+    cursor: pointer;
+    letter-spacing: 0.06em;
+    transition: border-color .15s, color .15s;
+  }
+  .fit-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .canvas-scroll {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 30px;
+    position: relative;
+  }
+  .canvas-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+  .canvas-scroll::-webkit-scrollbar-track { background: #0d0d0d; }
+  .canvas-scroll::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
+
+  .canvas-wrapper {
+    position: relative;
+    display: inline-block;
+    box-shadow: 0 0 0 1px #333, 0 8px 40px rgba(0,0,0,0.8);
+  }
+  #renderCanvas {
+    display: block;
+    background: #fff;
+  }
+  #overlayCanvas {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+  }
+
+  .empty-state {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 14px;
+    color: #2a2a2a;
+    pointer-events: none;
+  }
+  .empty-state svg { opacity: 0.5; }
+  .empty-state-text { font-family: var(--mono); font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
+
+  /* Grid lines crosshair cursor indicator */
+  .canvas-scroll.has-file { cursor: crosshair; }
+
+  /* Scan line texture on bg */
+  .preview-area::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 3px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .canvas-scroll { z-index: 1; position: relative; }
+  .empty-state { z-index: 2; }
+
+  /* Tooltip / info pill */
+  .info-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(0,255,204,0.08);
+    border: 1px solid rgba(0,255,204,0.2);
+    border-radius: 2px;
+    padding: 4px 8px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 0.06em;
+    margin-top: 6px;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+  .processing { animation: pulse 1s infinite; }
+
+  @keyframes scanline {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1" y="1" width="14" height="10" stroke="#00ffcc" stroke-width="1.2" fill="none"/>
+        <rect x="9" y="7" width="14" height="10" stroke="#00ffcc" stroke-width="1.2" fill="none" stroke-dasharray="2 1.5"/>
+        <line x1="9" y1="1" x2="9" y2="17" stroke="#00ffcc" stroke-width="0.6" stroke-dasharray="2 1.5"/>
+        <line x1="1" y1="7" x2="23" y2="7" stroke="#00ffcc" stroke-width="0.6" stroke-dasharray="2 1.5"/>
+      </svg>
+    </div>
+    PRINT TILER PRO
+  </div>
+  <div class="tagline">Architectural Plan Slicer — Client-Side Vector Engine</div>
+  <div class="header-right">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="status-label" id="statusLabel">NO FILE</span>
+  </div>
+</header>
+
+<main>
+  <!-- ── LEFT PANEL ── -->
+  <aside>
+
+    <!-- FILE UPLOAD -->
+    <div class="section">
+      <div class="section-title">01 — Source File</div>
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png">
+        <div class="drop-icon">⊞</div>
+        <div class="drop-label">Drop Plan Here</div>
+        <div class="drop-sub">PDF · JPEG · PNG</div>
+      </div>
+      <div class="file-badge" id="fileBadge">—</div>
+    </div>
+
+    <!-- INPUT SIZE -->
+    <div class="section">
+      <div class="section-title">02 — Input Plan Size</div>
+      <div class="field">
+        <label>Physical Paper Size</label>
+        <select id="inputSize">
+          <option value="auto">Auto-detect (use PDF size)</option>
+          <option value="A0">A0 — 841 × 1189 mm</option>
+          <option value="A1">A1 — 594 × 841 mm</option>
+          <option value="A2">A2 — 420 × 594 mm</option>
+          <option value="A3">A3 — 297 × 420 mm</option>
+          <option value="custom">Custom…</option>
+        </select>
+      </div>
+      <div class="field two-col" id="customSizeFields" style="display:none">
+        <div>
+          <label>Width (mm)</label>
+          <input type="number" id="customW" value="841" min="1" max="10000">
+        </div>
+        <div>
+          <label>Height (mm)</label>
+          <input type="number" id="customH" value="1189" min="1" max="10000">
+        </div>
+      </div>
+      <div class="info-pill" id="inputSizeInfo">— mm × — mm</div>
+    </div>
+
+    <!-- OUTPUT CONFIG -->
+    <div class="section">
+      <div class="section-title">03 — Output Tiles</div>
+      <div class="field">
+        <label>Target Paper Size</label>
+        <select id="outputSize">
+          <option value="A1">A1 — 594 × 841 mm</option>
+          <option value="A2">A2 — 420 × 594 mm</option>
+          <option value="A3">A3 — 297 × 420 mm</option>
+          <option value="A4" selected>A4 — 210 × 297 mm</option>
+          <option value="A5">A5 — 148 × 210 mm</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Orientation</label>
+        <div class="seg-ctrl" id="orientCtrl">
+          <button class="active" data-val="portrait">Portrait</button>
+          <button data-val="landscape">Landscape</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Overlap Margin (mm)</label>
+        <input type="number" id="overlap" value="10" min="0" max="50" step="1">
+      </div>
+      <div class="field">
+        <label>Output Format</label>
+        <div class="seg-ctrl" id="formatCtrl">
+          <button class="active" data-val="pdf">Vector PDF</button>
+          <button data-val="jpeg">JPEG ZIP</button>
+        </div>
+      </div>
+      <div class="field" id="jpegQField" style="display:none">
+        <label>JPEG Quality (1–100)</label>
+        <input type="number" id="jpegQuality" value="92" min="1" max="100">
+      </div>
+    </div>
+
+    <!-- TILE MATRIX -->
+    <div class="section">
+      <div class="section-title">04 — Tile Matrix</div>
+      <div class="matrix-display">
+        <div class="matrix-row"><span>Columns</span><span id="mCols">—</span></div>
+        <div class="matrix-row"><span>Rows</span><span id="mRows">—</span></div>
+        <div class="matrix-row"><span>Tile Width</span><span id="mTW">—</span></div>
+        <div class="matrix-row"><span>Tile Height</span><span id="mTH">—</span></div>
+        <div class="matrix-row"><span>Overlap</span><span id="mOvl">—</span></div>
+        <div class="matrix-total">
+          <span>TOTAL PAGES</span>
+          <span id="mTotal">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROCESS -->
+    <div class="section">
+      <div class="section-title">05 — Process</div>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressBar"></div></div>
+        <div class="progress-label" id="progressLabel">Initialising…</div>
+      </div>
+      <button class="btn-process" id="processBtn" disabled>⬡ GENERATE TILES</button>
+      <div class="log" id="log" style="margin-top:10px">
+        <span class="log-ok">[INIT]</span> Print Tiler Pro ready.<br>
+        Drop a file to begin.<br>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── PREVIEW AREA ── -->
+  <div class="preview-area">
+    <div class="preview-toolbar">
+      <span class="preview-toolbar-label" id="previewLabel">NO FILE LOADED</span>
+      <div class="zoom-ctrl">
+        <button class="zoom-btn" id="zoomOut">−</button>
+        <span class="zoom-level" id="zoomLabel">—</span>
+        <button class="zoom-btn" id="zoomIn">+</button>
+      </div>
+      <button class="fit-btn" id="fitBtn">FIT</button>
+    </div>
+
+    <div class="canvas-scroll" id="canvasScroll">
+      <div class="empty-state" id="emptyState">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="4" y="4" width="36" height="28" stroke="#444" stroke-width="1.5" fill="none"/>
+          <rect x="24" y="20" width="36" height="28" stroke="#444" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+          <line x1="24" y1="4" x2="24" y2="48" stroke="#333" stroke-width="1"/>
+          <line x1="4" y1="20" x2="60" y2="20" stroke="#333" stroke-width="1"/>
+          <line x1="14" y1="4" x2="14" y2="20" stroke="#2a2a2a" stroke-width="0.8" stroke-dasharray="2 2"/>
+          <line x1="4" y1="12" x2="24" y2="12" stroke="#2a2a2a" stroke-width="0.8" stroke-dasharray="2 2"/>
+        </svg>
+        <div class="empty-state-text">Load a plan to preview</div>
+      </div>
+      <div class="canvas-wrapper" id="canvasWrapper" style="display:none">
+        <canvas id="renderCanvas"></canvas>
+        <canvas id="overlayCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+//  PRINT TILER PRO — Core Engine
+// ══════════════════════════════════════════════════════════════════
+
+// Configure PDF.js worker
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ── Paper sizes in mm (portrait) ──
+const PAPER_SIZES = {
+  A0: { w: 841,  h: 1189 },
+  A1: { w: 594,  h: 841  },
+  A2: { w: 420,  h: 594  },
+  A3: { w: 297,  h: 420  },
+  A4: { w: 210,  h: 297  },
+  A5: { w: 148,  h: 210  },
+};
+
+// ── App State ──
+const state = {
+  file: null,
+  fileType: null,       // 'pdf' | 'image'
+  pdfDoc: null,         // pdf.js doc
+  pdfLibDoc: null,      // pdf-lib doc (for PDF source)
+  imageEl: null,        // Image element (for raster source)
+  // intrinsic page dims in PDF points (1pt = 1/72 inch)
+  pdfPtW: 0, pdfPtH: 0,
+  // physical dims we'll use (mm)
+  physW: 0, physH: 0,
+  // tile matrix
+  cols: 0, rows: 0,
+  tileMmW: 0, tileMmH: 0,
+  overlapMm: 10,
+  // zoom
+  zoomLevel: 1.0,
+  fitZoom: 1.0,
+  // orientation
+  orientation: 'portrait',
+  outputFormat: 'pdf',
+};
+
+// ── DOM refs ──
+const $ = id => document.getElementById(id);
+const fileInput    = $('fileInput');
+const dropZone     = $('dropZone');
+const fileBadge    = $('fileBadge');
+const inputSizeEl  = $('inputSize');
+const customSizeF  = $('customSizeFields');
+const customW      = $('customW');
+const customH      = $('customH');
+const inputSizeInfo= $('inputSizeInfo');
+const outputSizeEl = $('outputSize');
+const orientCtrl   = $('orientCtrl');
+const overlapEl    = $('overlap');
+const formatCtrl   = $('formatCtrl');
+const jpegQField   = $('jpegQField');
+const mCols        = $('mCols');
+const mRows        = $('mRows');
+const mTW          = $('mTW');
+const mTH          = $('mTH');
+const mOvl         = $('mOvl');
+const mTotal       = $('mTotal');
+const processBtn   = $('processBtn');
+const progressWrap = $('progressWrap');
+const progressBar  = $('progressBar');
+const progressLabel= $('progressLabel');
+const logEl        = $('log');
+const previewLabel = $('previewLabel');
+const zoomLabel    = $('zoomLabel');
+const renderCanvas = $('renderCanvas');
+const overlayCanvas= $('overlayCanvas');
+const canvasWrapper= $('canvasWrapper');
+const emptyState   = $('emptyState');
+const canvasScroll = $('canvasScroll');
+const statusDot    = $('statusDot');
+const statusLabel  = $('statusLabel');
+
+const ctx = renderCanvas.getContext('2d');
+const octx = overlayCanvas.getContext('2d');
+
+// ── Logging ──
+function log(msg, type='') {
+  const span = document.createElement('span');
+  span.className = type ? `log-${type}` : '';
+  span.innerHTML = msg;
+  logEl.appendChild(span);
+  logEl.appendChild(document.createElement('br'));
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+// ── Status ──
+function setStatus(label, ready=false) {
+  statusLabel.textContent = label;
+  statusDot.className = 'status-dot' + (ready ? ' ready' : '');
+}
+
+// ── Segment controls ──
+[orientCtrl, formatCtrl].forEach(ctrl => {
+  ctrl.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ctrl.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (ctrl === orientCtrl) state.orientation = btn.dataset.val;
+      if (ctrl === formatCtrl) {
+        state.outputFormat = btn.dataset.val;
+        jpegQField.style.display = btn.dataset.val === 'jpeg' ? 'block' : 'none';
+      }
+      recompute();
+    });
+  });
+});
+
+// ── Input size selector ──
+inputSizeEl.addEventListener('change', () => {
+  customSizeF.style.display = inputSizeEl.value === 'custom' ? 'grid' : 'none';
+  recompute();
+});
+[customW, customH].forEach(el => el.addEventListener('input', recompute));
+outputSizeEl.addEventListener('change', recompute);
+overlapEl.addEventListener('input', recompute);
+
+// ── File handling ──
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) loadFile(fileInput.files[0]);
+});
+
+async function loadFile(file) {
+  state.file = file;
+  const name = file.name;
+  const ext = name.split('.').pop().toLowerCase();
+  fileBadge.style.display = 'block';
+  fileBadge.textContent = name;
+  setStatus('LOADING…');
+  log(`[LOAD] ${name} (${(file.size/1024).toFixed(1)} KB)`, 'ok');
+
+  canvasWrapper.style.display = 'inline-block';
+  emptyState.style.display = 'none';
+  canvasScroll.classList.add('has-file');
+
+  try {
+    if (ext === 'pdf') {
+      await loadPDF(file);
+    } else if (['jpg','jpeg','png'].includes(ext)) {
+      await loadImage(file);
+    } else {
+      log('[ERR] Unsupported file type.', 'err');
+      return;
+    }
+    processBtn.disabled = false;
+    setStatus('READY', true);
+    recompute();
+    fitToView();
+  } catch(e) {
+    log(`[ERR] ${e.message}`, 'err');
+    setStatus('ERROR');
+  }
+}
+
+async function loadPDF(file) {
+  state.fileType = 'pdf';
+  const arrayBuffer = await file.arrayBuffer();
+
+  // pdf.js for rendering
+  state.pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+  log(`[PDF] ${state.pdfDoc.numPages} page(s) detected`, 'ok');
+
+  // pdf-lib for vector output
+  state.pdfLibDoc = await PDFLib.PDFDocument.load(arrayBuffer.slice(0));
+  log('[PDF-LIB] Vector document loaded', 'ok');
+
+  // Get intrinsic page size in PDF points
+  const page0 = state.pdfDoc._pdfInfo ? null : null;
+  const pdfLibPage = state.pdfLibDoc.getPage(0);
+  const { width: ptW, height: ptH } = pdfLibPage.getSize();
+  state.pdfPtW = ptW;
+  state.pdfPtH = ptH;
+  log(`[PDF] Page size: ${ptW.toFixed(1)} × ${ptH.toFixed(1)} pt`, 'ok');
+
+  // Derive physical mm from PDF points (72pt = 25.4mm)
+  const autoW = ptW / 72 * 25.4;
+  const autoH = ptH / 72 * 25.4;
+
+  if (inputSizeEl.value === 'auto') {
+    state.physW = autoW;
+    state.physH = autoH;
+    log(`[AUTO] Detected: ${autoW.toFixed(1)} × ${autoH.toFixed(1)} mm`, 'ok');
+  }
+
+  await renderPDFPage();
+}
+
+async function renderPDFPage() {
+  const page = await state.pdfDoc.getPage(1);
+  const viewport = page.getViewport({ scale: state.zoomLevel });
+  renderCanvas.width  = viewport.width;
+  renderCanvas.height = viewport.height;
+  overlayCanvas.width  = viewport.width;
+  overlayCanvas.height = viewport.height;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, renderCanvas.width, renderCanvas.height);
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  previewLabel.textContent = `PDF — Page 1 of ${state.pdfDoc.numPages} — ${state.physW.toFixed(0)}×${state.physH.toFixed(0)} mm`;
+  drawOverlay();
+}
+
+async function loadImage(file) {
+  state.fileType = 'image';
+  state.pdfDoc = null;
+  state.pdfLibDoc = null;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+  state.imageEl = img;
+  log(`[IMG] ${img.naturalWidth} × ${img.naturalHeight} px`, 'ok');
+
+  // For images, use selected input size. If auto, guess from aspect ratio
+  if (inputSizeEl.value === 'auto') {
+    const ar = img.naturalWidth / img.naturalHeight;
+    let best = 'A4';
+    let bestDiff = Infinity;
+    for (const [k,v] of Object.entries(PAPER_SIZES)) {
+      const parr = v.w / v.h;
+      const diff = Math.abs(ar - parr) + Math.abs(ar - v.h / v.w);
+      if (diff < bestDiff) { bestDiff = diff; best = k; }
+    }
+    state.physW = PAPER_SIZES[best].w;
+    state.physH = PAPER_SIZES[best].h;
+    log(`[AUTO] Best match: ${best} (${state.physW}×${state.physH} mm)`, 'warn');
+  }
+
+  renderImageToCanvas();
+}
+
+function renderImageToCanvas() {
+  const img = state.imageEl;
+  const scale = state.zoomLevel;
+  renderCanvas.width  = Math.round(img.naturalWidth  * scale);
+  renderCanvas.height = Math.round(img.naturalHeight * scale);
+  overlayCanvas.width  = renderCanvas.width;
+  overlayCanvas.height = renderCanvas.height;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, renderCanvas.width, renderCanvas.height);
+  ctx.drawImage(img, 0, 0, renderCanvas.width, renderCanvas.height);
+  previewLabel.textContent = `IMAGE — ${img.naturalWidth}×${img.naturalHeight}px — ${state.physW.toFixed(0)}×${state.physH.toFixed(0)} mm`;
+  drawOverlay();
+}
+
+// ── Recompute tile matrix ──
+function recompute() {
+  // Resolve physical source dimensions
+  const iVal = inputSizeEl.value;
+  if (iVal !== 'auto' && iVal !== 'custom') {
+    state.physW = PAPER_SIZES[iVal].w;
+    state.physH = PAPER_SIZES[iVal].h;
+  } else if (iVal === 'custom') {
+    state.physW = parseFloat(customW.value) || 841;
+    state.physH = parseFloat(customH.value) || 1189;
+  }
+  // if auto, physW/H already set on load
+
+  inputSizeInfo.textContent = `${state.physW.toFixed(0)} mm × ${state.physH.toFixed(0)} mm`;
+
+  // Resolve output tile dimensions
+  const oVal = outputSizeEl.value;
+  let tileW = PAPER_SIZES[oVal].w;
+  let tileH = PAPER_SIZES[oVal].h;
+  if (state.orientation === 'landscape') { [tileW, tileH] = [tileH, tileW]; }
+
+  const ovl = Math.max(0, parseFloat(overlapEl.value) || 0);
+  state.overlapMm = ovl;
+
+  // Effective area each tile covers (minus overlap shared with next tile)
+  const stepW = tileW - ovl;
+  const stepH = tileH - ovl;
+
+  const cols = Math.max(1, Math.ceil(state.physW / stepW));
+  const rows = Math.max(1, Math.ceil(state.physH / stepH));
+  state.cols = cols;
+  state.rows = rows;
+  state.tileMmW = tileW;
+  state.tileMmH = tileH;
+
+  mCols.textContent  = cols;
+  mRows.textContent  = rows;
+  mTW.textContent    = `${tileW} mm`;
+  mTH.textContent    = `${tileH} mm`;
+  mOvl.textContent   = `${ovl} mm`;
+  mTotal.textContent = cols * rows;
+
+  // Re-render PDF if loaded (just overlay)
+  if (state.file) drawOverlay();
+}
+
+// ── Draw grid overlay ──
+function drawOverlay() {
+  const cw = overlayCanvas.width;
+  const ch = overlayCanvas.height;
+  octx.clearRect(0, 0, cw, ch);
+
+  if (!state.physW || !state.physH || !state.cols || !state.rows) return;
+
+  const cols = state.cols;
+  const rows = state.rows;
+  const ovlFrac = state.overlapMm / state.physW;
+  const ovlFracH = state.overlapMm / state.physH;
+  const stepFracW = (state.tileMmW - state.overlapMm) / state.physW;
+  const stepFracH = (state.tileMmH - state.overlapMm) / state.physH;
+
+  octx.save();
+  octx.setLineDash([6, 4]);
+  octx.lineWidth = 1.5;
+
+  // Draw vertical cut lines
+  for (let c = 0; c <= cols; c++) {
+    // left edge of tile c
+    const xFrac = c === 0 ? 0 : c * stepFracW;
+    const x = Math.round(xFrac * cw);
+    if (x > cw) break;
+
+    octx.strokeStyle = c === 0 || c === cols ? '#ff4444' : '#00ffcc';
+    octx.setLineDash(c === 0 || c === cols ? [] : [6, 4]);
+    octx.beginPath();
+    octx.moveTo(x, 0);
+    octx.lineTo(x, ch);
+    octx.stroke();
+
+    // overlap right edge
+    if (c < cols && state.overlapMm > 0) {
+      const xOvl = Math.min(cw, Math.round((xFrac + ovlFrac) * cw));
+      octx.strokeStyle = 'rgba(0,255,204,0.3)';
+      octx.setLineDash([3, 5]);
+      octx.beginPath();
+      octx.moveTo(xOvl, 0);
+      octx.lineTo(xOvl, ch);
+      octx.stroke();
+    }
+  }
+
+  // Draw horizontal cut lines
+  for (let r = 0; r <= rows; r++) {
+    const yFrac = r === 0 ? 0 : r * stepFracH;
+    const y = Math.round(yFrac * ch);
+    if (y > ch) break;
+
+    octx.strokeStyle = r === 0 || r === rows ? '#ff4444' : '#00ffcc';
+    octx.setLineDash(r === 0 || r === rows ? [] : [6, 4]);
+    octx.beginPath();
+    octx.moveTo(0, y);
+    octx.lineTo(cw, y);
+    octx.stroke();
+
+    if (r < rows && state.overlapMm > 0) {
+      const yOvl = Math.min(ch, Math.round((yFrac + ovlFracH) * ch));
+      octx.strokeStyle = 'rgba(0,255,204,0.3)';
+      octx.setLineDash([3, 5]);
+      octx.beginPath();
+      octx.moveTo(0, yOvl);
+      octx.lineTo(cw, yOvl);
+      octx.stroke();
+    }
+  }
+
+  octx.restore();
+
+  // Tile index labels
+  octx.font = `bold ${Math.max(9, Math.min(14, cw / cols / 4))}px 'Share Tech Mono', monospace`;
+  octx.textAlign = 'center';
+  octx.textBaseline = 'middle';
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x0 = c * stepFracW * cw;
+      const y0 = r * stepFracH * ch;
+      const x1 = Math.min(cw, x0 + state.tileMmW / state.physW * cw);
+      const y1 = Math.min(ch, y0 + state.tileMmH / state.physH * ch);
+      const cx2 = (x0 + x1) / 2;
+      const cy2 = (y0 + y1) / 2;
+      const label = `${r * cols + c + 1}`;
+
+      octx.fillStyle = 'rgba(0,0,0,0.45)';
+      const tw = octx.measureText(label).width + 8;
+      const th = 16;
+      octx.fillRect(cx2 - tw/2, cy2 - th/2, tw, th);
+      octx.fillStyle = '#00ffcc';
+      octx.fillText(label, cx2, cy2);
+    }
+  }
+
+  // Info box — top right
+  const info = `CUTS: ${cols} × ${rows}  (${cols * rows} PAGES)`;
+  octx.font = "bold 12px 'Share Tech Mono', monospace";
+  const tw = octx.measureText(info).width + 20;
+  const bx = cw - tw - 8, by = 8;
+  const bw = tw, bh = 28;
+  octx.fillStyle = 'rgba(0,0,0,0.75)';
+  octx.fillRect(bx, by, bw, bh);
+  octx.strokeStyle = '#00ffcc';
+  octx.lineWidth = 1;
+  octx.setLineDash([]);
+  octx.strokeRect(bx, by, bw, bh);
+  octx.fillStyle = '#00ffcc';
+  octx.textAlign = 'left';
+  octx.textBaseline = 'middle';
+  octx.fillText(info, bx + 10, by + bh / 2);
+}
+
+// ── Zoom ──
+function applyZoom(newZoom) {
+  state.zoomLevel = Math.max(0.05, Math.min(8, newZoom));
+  zoomLabel.textContent = (state.zoomLevel * 100).toFixed(0) + '%';
+  if (!state.file) return;
+  if (state.fileType === 'pdf') renderPDFPage();
+  else renderImageToCanvas();
+}
+
+$('zoomIn').addEventListener('click',  () => applyZoom(state.zoomLevel * 1.25));
+$('zoomOut').addEventListener('click', () => applyZoom(state.zoomLevel / 1.25));
+$('fitBtn').addEventListener('click', fitToView);
+
+function fitToView() {
+  if (!state.file) return;
+  const scroll = canvasScroll;
+  const pw = scroll.clientWidth  - 60;
+  const ph = scroll.clientHeight - 60;
+  const cw = state.fileType === 'pdf'
+    ? renderCanvas.width  / state.zoomLevel
+    : state.imageEl.naturalWidth;
+  const ch = state.fileType === 'pdf'
+    ? renderCanvas.height / state.zoomLevel
+    : state.imageEl.naturalHeight;
+  const fit = Math.min(pw / cw, ph / ch, 1);
+  state.fitZoom = fit;
+  applyZoom(fit);
+}
+
+// Zoom with scroll wheel
+canvasScroll.addEventListener('wheel', e => {
+  if (!state.file) return;
+  e.preventDefault();
+  const delta = e.deltaY < 0 ? 1.1 : 0.9;
+  applyZoom(state.zoomLevel * delta);
+}, { passive: false });
+
+// ══════════════════════════════════════════════════════════════════
+//  PDF VECTOR TILING ENGINE (pdf-lib)
+// ══════════════════════════════════════════════════════════════════
+
+async function processTilesPDF() {
+  setProgress(true, 'Preparing vector engine…', 0);
+  log('[PROC] Starting vector PDF tiling…', 'ok');
+
+  // Reload a fresh copy of the PDF data each run
+  const arrayBuffer = await state.file.arrayBuffer();
+  const srcDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+  const srcPage = srcDoc.getPage(0);
+  const { width: ptW, height: ptH } = srcPage.getSize();
+
+  // mm → pt conversion factor: physW mm maps to ptW points
+  const mmToPtX = ptW  / state.physW;
+  const mmToPtY = ptH  / state.physH;
+
+  const tilePtW = state.tileMmW * mmToPtX;
+  const tilePtH = state.tileMmH * mmToPtY;
+  const stepPtW = (state.tileMmW - state.overlapMm) * mmToPtX;
+  const stepPtH = (state.tileMmH - state.overlapMm) * mmToPtY;
+
+  const outputDoc = await PDFLib.PDFDocument.create();
+  const total = state.cols * state.rows;
+  let count = 0;
+
+  for (let r = 0; r < state.rows; r++) {
+    for (let c = 0; c < state.cols; c++) {
+      // Source rectangle in PDF coordinates
+      // PDF y-axis is bottom-up. Our row 0 is top of page.
+      const srcX = c * stepPtW;
+      const srcY = ptH - (r * stepPtH) - tilePtH; // flip Y
+
+      // Clamp to source bounds
+      const clampedX  = Math.max(0, srcX);
+      const clampedY  = Math.max(0, srcY);
+      const clampedW  = Math.min(tilePtW, ptW  - clampedX);
+      const clampedH  = Math.min(tilePtH, ptH  - Math.max(0, -srcY));
+
+      // Embed the source page
+      const [embeddedPage] = await outputDoc.embedPdf(srcDoc, [0]);
+
+      // Create output page at target tile dimensions
+      const outPage = outputDoc.addPage([tilePtW, tilePtH]);
+
+      // Draw the embedded page clipped to the tile window
+      // We use a transformation matrix to shift the source content
+      outPage.drawPage(embeddedPage, {
+        x: -clampedX + Math.max(0, -srcX),
+        y: srcY < 0 ? srcY : 0,
+        width:  ptW,
+        height: ptH,
+        opacity: 1,
+      });
+
+      // Draw trim/registration marks on tile
+      drawTrimMarks(outPage, tilePtW, tilePtH, c, r, state.cols, state.rows);
+
+      count++;
+      const pct = Math.round(count / total * 85);
+      setProgress(true, `Tiling ${count}/${total}…`, pct);
+      log(`[TILE] ${count}/${total} — R${r+1}C${c+1}`, '');
+
+      // Yield to keep UI alive
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+
+  setProgress(true, 'Serialising PDF…', 90);
+  const pdfBytes = await outputDoc.save();
+  setProgress(true, 'Done!', 100);
+
+  downloadBlob(pdfBytes, 'tiles_output.pdf', 'application/pdf');
+  log(`[DONE] PDF saved — ${total} pages`, 'ok');
+  setProgress(false);
+}
+
+function drawTrimMarks(page, w, h, col, row, totalCols, totalRows) {
+  const markLen = 10;
+  const markColor = PDFLib.rgb(0.6, 0.6, 0.6);
+  const lineW = 0.5;
+  // Corners
+  const corners = [
+    { x: 0,   y: 0,   dx:  markLen, dy:  0        },
+    { x: 0,   y: 0,   dx:  0,       dy:  markLen   },
+    { x: w,   y: 0,   dx: -markLen, dy:  0        },
+    { x: w,   y: 0,   dx:  0,       dy:  markLen   },
+    { x: 0,   y: h,   dx:  markLen, dy:  0        },
+    { x: 0,   y: h,   dx:  0,       dy: -markLen   },
+    { x: w,   y: h,   dx: -markLen, dy:  0        },
+    { x: w,   y: h,   dx:  0,       dy: -markLen   },
+  ];
+  corners.forEach(({x, y, dx, dy}) => {
+    page.drawLine({
+      start: {x, y},
+      end:   {x: x+dx, y: y+dy},
+      color: markColor,
+      thickness: lineW,
+    });
+  });
+
+  // Tile label bottom-left
+  page.drawText(`TILE ${row * totalCols + col + 1} / ${totalCols * totalRows}  [R${row+1} C${col+1}]`, {
+    x: 10, y: 8,
+    size: 6,
+    color: PDFLib.rgb(0.4, 0.4, 0.4),
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  RASTER JPEG TILING ENGINE (Canvas + JSZip)
+// ══════════════════════════════════════════════════════════════════
+
+async function processTilesJPEG() {
+  setProgress(true, 'Preparing raster engine…', 0);
+  log('[PROC] Starting JPEG raster tiling…', 'ok');
+
+  const quality = Math.min(1, Math.max(0.1, (parseInt($('jpegQuality').value) || 92) / 100));
+  const zip = new JSZip();
+  const total = state.cols * state.rows;
+  let count = 0;
+
+  // We need a high-res source canvas
+  // For PDF: render at 2x or 3x scale
+  // For image: use natural resolution
+  const srcCanvas = document.createElement('canvas');
+  const sctx = srcCanvas.getContext('2d');
+
+  const RENDER_SCALE = state.fileType === 'pdf' ? 3 : 1;
+
+  if (state.fileType === 'pdf') {
+    setProgress(true, 'Rendering PDF at high-res…', 5);
+    const page = await state.pdfDoc.getPage(1);
+    const vp = page.getViewport({ scale: RENDER_SCALE });
+    srcCanvas.width  = vp.width;
+    srcCanvas.height = vp.height;
+    sctx.fillStyle = '#fff';
+    sctx.fillRect(0, 0, srcCanvas.width, srcCanvas.height);
+    await page.render({ canvasContext: sctx, viewport: vp }).promise;
+    log(`[RASTER] Source: ${srcCanvas.width}×${srcCanvas.height}px`, 'ok');
+  } else {
+    srcCanvas.width  = state.imageEl.naturalWidth;
+    srcCanvas.height = state.imageEl.naturalHeight;
+    sctx.drawImage(state.imageEl, 0, 0);
+    log(`[RASTER] Source: ${srcCanvas.width}×${srcCanvas.height}px`, 'ok');
+  }
+
+  const srcW = srcCanvas.width;
+  const srcH = srcCanvas.height;
+
+  // mm → px
+  const mmToPxX = srcW / state.physW;
+  const mmToPxY = srcH / state.physH;
+
+  const tilePxW = Math.round(state.tileMmW * mmToPxX);
+  const tilePxH = Math.round(state.tileMmH * mmToPxY);
+  const stepPxW = Math.round((state.tileMmW - state.overlapMm) * mmToPxX);
+  const stepPxH = Math.round((state.tileMmH - state.overlapMm) * mmToPxY);
+
+  const tileCanvas = document.createElement('canvas');
+  tileCanvas.width  = tilePxW;
+  tileCanvas.height = tilePxH;
+  const tctx = tileCanvas.getContext('2d');
+
+  for (let r = 0; r < state.rows; r++) {
+    for (let c = 0; c < state.cols; c++) {
+      const sx = c * stepPxW;
+      const sy = r * stepPxH;
+      const sw = Math.min(tilePxW, srcW - sx);
+      const sh = Math.min(tilePxH, srcH - sy);
+
+      tctx.fillStyle = '#fff';
+      tctx.fillRect(0, 0, tilePxW, tilePxH);
+      tctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      // Tile label
+      tctx.font = '11px monospace';
+      tctx.fillStyle = 'rgba(120,120,120,0.8)';
+      tctx.fillText(`TILE ${r * state.cols + c + 1}/${total}  R${r+1} C${c+1}`, 6, 14);
+
+      const blob = await new Promise(res => tileCanvas.toBlob(res, 'image/jpeg', quality));
+      const ab = await blob.arrayBuffer();
+      zip.file(`tile_R${String(r+1).padStart(2,'0')}_C${String(c+1).padStart(2,'0')}.jpg`, ab);
+
+      count++;
+      const pct = Math.round(count / total * 88);
+      setProgress(true, `Tiling ${count}/${total}…`, pct);
+      log(`[TILE] ${count}/${total} — R${r+1}C${c+1}`, '');
+      await new Promise(x => setTimeout(x, 0));
+    }
+  }
+
+  setProgress(true, 'Zipping files…', 92);
+  const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+  setProgress(true, 'Done!', 100);
+
+  downloadBlobObj(zipBlob, 'tiles_output.zip');
+  log(`[DONE] ZIP saved — ${total} tiles`, 'ok');
+  setProgress(false);
+}
+
+// ── Progress ──
+function setProgress(show, label='', pct=0) {
+  progressWrap.style.display = show ? 'block' : 'none';
+  progressLabel.textContent = label;
+  progressBar.style.width = pct + '%';
+}
+
+// ── Download helpers ──
+function downloadBlob(bytes, filename, mime) {
+  const blob = new Blob([bytes], { type: mime });
+  downloadBlobObj(blob, filename);
+}
+function downloadBlobObj(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+}
+
+// ── Process button ──
+processBtn.addEventListener('click', async () => {
+  if (!state.file || processBtn.disabled) return;
+  processBtn.disabled = true;
+  processBtn.textContent = '⟳ PROCESSING…';
+  processBtn.classList.add('processing');
+  try {
+    if (state.outputFormat === 'pdf') {
+      await processTilesPDF();
+    } else {
+      await processTilesJPEG();
+    }
+  } catch(e) {
+    log(`[ERR] ${e.message}`, 'err');
+    setStatus('ERROR');
+    setProgress(false);
+    console.error(e);
+  } finally {
+    processBtn.disabled = false;
+    processBtn.textContent = '⬡ GENERATE TILES';
+    processBtn.classList.remove('processing');
+    setStatus('READY', true);
+  }
+});
+
+// ── Init ──
+setStatus('NO FILE');
+zoomLabel.textContent = '—';
+recompute();
+</script>
+</body>
+</html>
